@@ -7,6 +7,21 @@ import { defaultDesign } from './templates.js';
 export const DEFAULT_OPTIONS = { length: 'standard', keepAllJobs: true, includeSummary: true, aiHeadline: false, instructions: '' };
 const MAX_DOCS = 60;
 
+// settings.modelPicks holds only models the user picked by hand; otherwise the server's default is used.
+// The old settings.models also stored auto-filled defaults, which would pin a stale default forever,
+// so it is dropped (once, and from imported backups).
+function cleanSettings(s) {
+  const { models, ...rest } = s;
+  return { ...rest, modelPicks: { ...rest.modelPicks } };
+}
+
+function loadSettings() {
+  const saved = local.get('settings', {});
+  const settings = cleanSettings({ provider: '', efforts: {}, paper: '', template: 'classic', theme: 'system', ...saved });
+  if ('models' in saved) local.set('settings', settings);
+  return settings;
+}
+
 function loadMaster() {
   const raw = local.get('master');
   if (!raw) return null;
@@ -15,7 +30,7 @@ function loadMaster() {
 
 export const store = {
   providers: [],
-  settings: { provider: '', models: {}, efforts: {}, paper: '', template: 'classic', theme: 'system', ...local.get('settings', {}) },
+  settings: loadSettings(),
   master: loadMaster(),
   masterMeta: local.get('masterMeta', null), // { fileName, updatedAt }
   pending: null, // { text, fileName } — extracted text awaiting structuring (memory only)
@@ -102,7 +117,7 @@ export const store = {
       this.saveDocs();
     }
     if (data.settings) {
-      this.settings = { ...this.settings, ...data.settings };
+      this.settings = cleanSettings({ ...this.settings, ...data.settings });
       this.saveSettings();
     }
   },

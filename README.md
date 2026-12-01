@@ -80,7 +80,8 @@ CLI alternative (no GitHub needed): run `npx vercel`, then `npx vercel env add A
 
 ## Models and providers
 
-- The model dropdown lists models live from each provider, so new models show up without code changes. The newest suitable model is suggested, and **Reasoning effort** is only sent when you choose a value.
+- The model dropdown lists models live from each provider, so new models show up without code changes. **Reasoning effort** is only sent when you choose a value.
+- The default model is the cheapest one that still does this job well, marked **Recommended**: `gpt-6-luna` for OpenAI ($0.10 / $0.50 per 1M input / output tokens, vs $2 / $10 for `gpt-6.2-sol`) and `grok-4.3` for xAI ($1.25 / $2.50, vs $2 / $6 for `grok-4.7`, and about 4× faster). Pick any other model and the app remembers it; pick the recommended one again (or click **Use it**) to go back to the default. `OPENAI_MODEL` / `XAI_MODEL` on the server replace the default, and `RECOMMENDED` in `server/llm.js` changes the recommendation.
 - OpenAI uses the Responses API with `store: false`, so OpenAI does not retain the response. xAI uses its OpenAI-compatible Chat Completions API. Anthropic uses the Messages API; on Claude models that support it (Opus 5 and 5.5, Sonnet 5.5, Fable 5.1 and 5.2), requests opt into Anthropic's server-side refusal fallback, so a request declined by a safety classifier is retried on a fallback model.
 - Set a monthly spending limit in each provider's dashboard. Each tailoring run is one request.
 

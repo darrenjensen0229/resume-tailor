@@ -2,7 +2,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import { handleApi } from '../../server/api.js';
-import { readSSE, parseJSONLoose } from '../../server/llm.js';
+import { RECOMMENDED, pickDefault, readSSE, parseJSONLoose } from '../../server/llm.js';
 import { createSession, verifySession } from '../../server/auth.js';
 import { MASTER_SCHEMA, TAILOR_SCHEMA } from '../../server/prompts.js';
 
@@ -58,11 +58,23 @@ test('protected routes require a valid session; cross-origin and non-JSON posts 
   assert.equal((await call('/api/models?provider=mock', { cookie: 'rt_session=forged.token' })).status, 401);
   const cookie = await signIn();
   const ok = await call('/api/models?provider=mock', { cookie });
-  assert.deepEqual(await ok.json(), { models: ['mock'], default: 'mock' });
+  assert.deepEqual(await ok.json(), { models: ['mock'], default: 'mock', recommended: 'mock' });
   const cross = await call('/api/tailor', { method: 'POST', body: {}, cookie, headers: { origin: 'https://evil.example', host: 'localhost:8787' } });
   assert.equal(cross.status, 403);
   const form = await handleApi(new Request(`${BASE}/api/tailor`, { method: 'POST', headers: { cookie, 'content-type': 'text/plain' }, body: '{}' }), ENV);
   assert.equal(form.status, 415);
+});
+
+test('the recommended model is the default unless the server names another listed model', () => {
+  const openai = ['gpt-6.2-sol', 'gpt-6.1-terra', RECOMMENDED.openai, 'gpt-5-nano'];
+  assert.deepEqual(pickDefault('openai', openai, {}), { default: RECOMMENDED.openai, recommended: RECOMMENDED.openai });
+  assert.deepEqual(pickDefault('openai', openai, { OPENAI_MODEL: 'gpt-6.2-sol' }), { default: 'gpt-6.2-sol', recommended: RECOMMENDED.openai });
+  assert.deepEqual(pickDefault('openai', openai, { OPENAI_MODEL: 'not-listed' }), { default: RECOMMENDED.openai, recommended: RECOMMENDED.openai });
+  // Account without the recommended model: no badge, the top-ranked model is the default.
+  assert.deepEqual(pickDefault('openai', ['gpt-6.2-sol', 'gpt-5-nano'], {}), { default: 'gpt-6.2-sol', recommended: '' });
+  assert.deepEqual(pickDefault('xai', ['grok-4.7', 'grok-4.6', RECOMMENDED.xai], {}), { default: RECOMMENDED.xai, recommended: RECOMMENDED.xai });
+  assert.deepEqual(pickDefault('anthropic', ['claude-opus-5-5', 'claude-sonnet-5-5'], {}), { default: 'claude-opus-5-5', recommended: '' });
+  assert.deepEqual(pickDefault('openai', [], {}), { default: RECOMMENDED.openai, recommended: '' });
 });
 
 test('sessions expire and are invalidated when the password changes', async () => {

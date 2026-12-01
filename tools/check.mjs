@@ -95,7 +95,7 @@ for (const p of providers) {
     const configured = conf.modelEnv && env[conf.modelEnv]?.trim();
     model = configured || list.default;
     if (configured && !list.models.includes(configured)) warn(`${conf.modelEnv}=${configured} is not in your account's model list`);
-    info(`will use: ${model}${configured ? ` (from ${conf.modelEnv})` : ' (suggested; change it in the app’s Settings)'}`);
+    info(`will use: ${model}${configured ? ` (from ${conf.modelEnv})` : `${model === list.recommended ? ' (recommended default' : ' (default'}; pick another in the app’s Settings)`}`);
     if (list.models.length) info(`top models: ${list.models.slice(0, 6).join(', ')}`);
   } catch (e) {
     bad(`could not list models: ${e.message}`);

@@ -1,5 +1,5 @@
 import { api } from '../api.js';
-import { autosize, h, icon } from '../util.js';
+import { autosize, h, icon, mount } from '../util.js';
 
 // ---------- modal dialogs ----------
 export function openModal({ title, body, actions = [], wide = false, onClose }) {
@@ -72,10 +72,16 @@ export function progressPanel({ title, providerLabel, onCancel }) {
 }
 
 // ---------- provider / model / effort picker ----------
-const modelCache = new Map();
+// Each provider has a default model: the server's recommended one (the cheapest that still does this
+// job well). It is used until the user picks another model, which is then remembered per provider in
+// settings.modelPicks. Picking the default model again goes back to following the default.
+const modelCache = new Map(); // provider -> Promise<{ models, default, recommended }>
+const modelLists = new Map(); // provider -> the loaded list, for synchronous reads
 function getModels(provider) {
   if (!modelCache.has(provider)) {
-    const p = api.models(provider).catch((e) => { modelCache.delete(provider); throw e; });
+    const p = api.models(provider)
+      .then((list) => { modelLists.set(provider, list); return list; })
+      .catch((e) => { modelCache.delete(provider); throw e; });
     modelCache.set(provider, p);
   }
   return modelCache.get(provider);
@@ -88,34 +94,53 @@ function belongsTo(providerId, model) {
   return !re || re.test(model);
 }
 
-/**
- * Make sure a concrete model is saved for the provider: the user's choice, else the live suggestion
- * from the provider's model list. Keeps the header chip and the model actually sent in sync.
- */
-export async function ensureModel(store, providerId = store.settings.provider) {
-  const saved = store.settings.models?.[providerId];
-  if (!providerId || (saved && belongsTo(providerId, saved))) return false;
-  try {
-    const list = await getModels(providerId);
-    const now = store.settings.models?.[providerId];
-    if (!list.default || (now && belongsTo(providerId, now))) return false;
-    store.settings.models = { ...store.settings.models, [providerId]: list.default };
-    store.saveSettings();
-    return true;
-  } catch {
-    return false;
-  }
+/** The model the user picked by hand for this provider ('' = follow the default). */
+function pickedModel(store, pid) {
+  const m = store.settings.modelPicks?.[pid];
+  return m && belongsTo(pid, m) ? m : '';
 }
 
-/** The AI settings to send with a job. */
+/** Default and recommended model: from the live model list once loaded, else the server's static values. */
+function defaultsFor(store, pid) {
+  const conf = store.providers.find((p) => p.id === pid);
+  const list = modelLists.get(pid);
+  return {
+    model: list?.default || conf?.defaultModel || '',
+    recommended: list ? list.recommended || '' : conf?.recommendedModel || '',
+  };
+}
+
+function savePick(store, pid, model) {
+  const picks = { ...store.settings.modelPicks };
+  if (model && model !== defaultsFor(store, pid).model) picks[pid] = model;
+  else delete picks[pid]; // the default model (or nothing) = follow the default
+  store.settings.modelPicks = picks;
+  store.saveSettings();
+}
+
+export function recommendedBadge() {
+  return h('span', { class: 'badge badge-rec', title: 'The cheapest model that still does this job well' }, 'Recommended');
+}
+
+/** Load the current provider's model list so its live default is used. Resolves true if currentAI() changed. */
+export async function loadModelList(store, providerId = store.settings.provider) {
+  if (!providerId || modelLists.has(providerId)) return false;
+  const before = JSON.stringify(currentAI(store));
+  try { await getModels(providerId); } catch { return false; }
+  return JSON.stringify(currentAI(store)) !== before;
+}
+
+/** The AI settings to send with a job; `recommended` says whether the model is the recommended one. */
 export function currentAI(store) {
   const conf = store.providers.find((p) => p.id === store.settings.provider) || store.providers[0];
   if (!conf) return null;
-  const saved = store.settings.models?.[conf.id];
+  const d = defaultsFor(store, conf.id);
+  const model = pickedModel(store, conf.id) || d.model;
   return {
     provider: conf.id,
     providerLabel: conf.label,
-    model: saved && belongsTo(conf.id, saved) ? saved : conf.defaultModel,
+    model,
+    recommended: Boolean(model) && model === d.recommended,
     effort: store.settings.efforts?.[conf.id] || '',
   };
 }
@@ -126,20 +151,35 @@ export function modelPicker(store, { onChange } = {}) {
   const providerSel = h('select', { class: 'select', 'aria-label': 'AI provider' }, providers.map((p) => h('option', { value: p.id }, p.label)));
   providerSel.value = store.settings.provider;
   const modelSel = h('select', { class: 'select', 'aria-label': 'Model' });
-  const custom = h('input', { class: 'input', placeholder: 'Exact model id, e.g. gpt-5.6', hidden: true, spellcheck: 'false' });
+  const custom = h('input', { class: 'input', placeholder: 'Exact model id, e.g. gpt-6-luna', hidden: true, spellcheck: 'false', 'aria-label': 'Model id' });
+  const badgeSlot = h('span', { class: 'field-badge' });
+  const recNote = h('div', { class: 'hint', hidden: true });
   const effortSel = h('select', { class: 'select', 'aria-label': 'Reasoning effort' });
   const note = h('div', { class: 'hint' });
 
-  const persist = () => {
+  // Badge when the model in use is the recommended one; otherwise a one-click way back to it.
+  function showRecommendation() {
     const pid = providerSel.value;
-    store.settings.provider = pid;
-    store.settings.models = { ...store.settings.models };
-    store.settings.efforts = { ...store.settings.efforts, [pid]: effortSel.value };
-    const model = modelSel.value === '__custom' ? custom.value.trim() : modelSel.value;
-    if (model) store.settings.models[pid] = model;
-    store.saveSettings();
+    const d = defaultsFor(store, pid);
+    const active = pickedModel(store, pid) || d.model;
+    const isRec = Boolean(d.recommended) && active === d.recommended;
+    mount(badgeSlot, isRec ? recommendedBadge() : null);
+    const offer = Boolean(d.recommended) && !isRec && !modelSel.disabled;
+    mount(recNote, offer ? [`Recommended: ${d.recommended}, the cheapest model that still does this job well. `, h('button', { class: 'link-btn', type: 'button', onclick: () => select(d.recommended) }, 'Use it')] : null);
+    recNote.hidden = !offer;
+  }
+
+  function choose(model) {
+    savePick(store, providerSel.value, model);
+    showRecommendation();
     onChange?.();
-  };
+  }
+
+  function select(model) {
+    modelSel.value = model;
+    custom.hidden = true;
+    choose(model);
+  }
 
   async function load() {
     const pid = providerSel.value;
@@ -149,35 +189,34 @@ export function modelPicker(store, { onChange } = {}) {
     effortSel.disabled = !conf?.efforts?.length;
     modelSel.replaceChildren(h('option', { value: '' }, 'Loading models…'));
     modelSel.disabled = true;
+    custom.hidden = true;
     note.textContent = '';
-    let list;
+    showRecommendation();
+    const before = JSON.stringify(currentAI(store));
+    let models = [];
     try {
-      list = await getModels(pid);
+      ({ models } = await getModels(pid));
     } catch (e) {
-      list = { models: [], default: conf?.defaultModel };
       note.textContent = `Couldn't load the model list (${e.message}). You can still type a model id.`;
     }
     if (providerSel.value !== pid) return; // switched meanwhile
-    if (store.settings.models?.[pid] && !belongsTo(pid, store.settings.models[pid])) {
-      store.settings.models = { ...store.settings.models, [pid]: '' }; // e.g. a gpt-* id saved under xAI
-    }
-    if (!store.settings.models?.[pid] && list.default) {
-      store.settings.models = { ...store.settings.models, [pid]: list.default };
-      store.saveSettings();
-      onChange?.();
-    }
-    const current = store.settings.models?.[pid] || conf?.defaultModel || '';
-    const ids = [...new Set([...(list.models.includes(current) ? [] : [current]), ...list.models])].filter(Boolean);
+    if (store.settings.modelPicks?.[pid] && !pickedModel(store, pid)) savePick(store, pid, ''); // e.g. a gpt-* id saved under xAI
+    const d = defaultsFor(store, pid);
+    const current = pickedModel(store, pid) || d.model;
+    const label = (id) => (id === d.recommended ? `${id} · Recommended` : id === d.model ? `${id} · Default` : id);
+    const ids = [...new Set([d.recommended, current, ...models])].filter(Boolean);
     modelSel.replaceChildren(
-      ...ids.map((id) => h('option', { value: id }, id === list.default ? `${id} (suggested)` : id)),
+      ...ids.map((id) => h('option', { value: id }, label(id))),
       h('option', { value: '__custom' }, 'Other model id…'),
     );
     modelSel.value = current || '__custom';
     modelSel.disabled = false;
     custom.hidden = modelSel.value !== '__custom';
+    showRecommendation();
+    if (JSON.stringify(currentAI(store)) !== before) onChange?.(); // the live default can differ from the static one
   }
 
-  // Switching provider saves only the provider; load() then picks that provider's own model.
+  // Switching provider saves only the provider; load() then shows that provider's own model.
   providerSel.addEventListener('change', () => {
     store.settings.provider = providerSel.value;
     store.saveSettings();
@@ -187,15 +226,21 @@ export function modelPicker(store, { onChange } = {}) {
   modelSel.addEventListener('change', () => {
     custom.hidden = modelSel.value !== '__custom';
     if (!custom.hidden) custom.focus();
-    else persist();
+    else choose(modelSel.value);
   });
-  custom.addEventListener('change', persist);
-  effortSel.addEventListener('change', persist);
+  custom.addEventListener('change', () => { if (custom.value.trim()) choose(custom.value.trim()); });
+  effortSel.addEventListener('change', () => {
+    store.settings.efforts = { ...store.settings.efforts, [providerSel.value]: effortSel.value };
+    store.saveSettings();
+    onChange?.();
+  });
   load();
 
   return h('div', { class: 'model-picker' },
     h('label', { class: 'field' }, h('span', { class: 'label' }, 'Provider'), providerSel),
-    h('label', { class: 'field' }, h('span', { class: 'label' }, 'Model'), modelSel, custom),
+    h('div', { class: 'field' },
+      h('div', { class: 'field-head' }, h('span', { class: 'label' }, 'Model'), badgeSlot),
+      modelSel, custom, recNote),
     h('label', { class: 'field' }, h('span', { class: 'label' }, 'Reasoning effort'), effortSel),
     note);
 }

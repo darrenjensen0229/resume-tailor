@@ -89,7 +89,8 @@ h1, h2, h3 { line-height: 1.25; }
 .step.done .step-num { background: var(--ok); color: #fff; }
 .topbar-actions { display: flex; align-items: center; gap: 0.35rem; }
 .chip { display: inline-flex; align-items: center; gap: 0.35rem; padding: 0.2rem 0.6rem; border-radius: 999px; background: var(--surface-2); border: 1px solid var(--border); font-size: 0.82rem; color: var(--muted); }
-.chip-btn { cursor: pointer; max-width: 230px; }
+.chip-btn { cursor: pointer; max-width: 300px; }
+.chip .badge { padding: 0 0.4rem; font-size: 0.7rem; }
 .chip-btn:hover { border-color: var(--border-strong); color: var(--text); }
 .chip-text { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .icon-btn { position: relative; display: inline-grid; place-items: center; width: 34px; height: 34px; border: 0; border-radius: 9px; background: none; color: var(--muted); cursor: pointer; }
@@ -121,7 +122,8 @@ main, main:focus-visible { outline: none; }
 .card-details > summary { list-style: none; cursor: pointer; padding-bottom: 0.85rem; }
 .card-details > summary::-webkit-details-marker { display: none; }
 .card-details[open] > summary { padding-bottom: 0; }
-.model-now { margin-left: auto; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; max-width: 60%; }
+.model-now { margin-left: auto; display: inline-flex; align-items: center; gap: 0.4rem; min-width: 0; max-width: 60%; }
+.model-now-text { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .callout { display: flex; gap: 0.6rem; align-items: flex-start; padding: 0.8rem 1rem; border-radius: var(--radius); background: var(--primary-soft); color: var(--text); margin-bottom: 1rem; font-size: 0.92rem; }
 .callout .icon { margin-top: 0.2rem; color: var(--primary); }
 
@@ -161,6 +163,9 @@ main, main:focus-visible { outline: none; }
 .seg button.active { background: var(--surface); color: var(--text); box-shadow: var(--shadow); }
 .form-error { color: var(--danger); font-size: 0.88rem; min-height: 1.2em; }
 .model-picker { display: grid; gap: 0.75rem; }
+.field-head { display: flex; align-items: center; gap: 0.45rem; }
+.link-btn { border: 0; background: none; padding: 0; font: inherit; font-weight: 600; color: var(--primary); cursor: pointer; }
+.link-btn:hover { text-decoration: underline; }
 .grid-2 { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 0.9rem; }
 
 /* ---------- lock screen ---------- */
@@ -198,7 +203,8 @@ body.lock-screen { background: radial-gradient(1200px 600px at 50% -10%, var(--p
 .kv { display: grid; grid-template-columns: 90px 1fr; gap: 0.6rem; padding: 0.3rem 0; font-size: 0.92rem; }
 .kv-k { color: var(--muted); }
 .kv-v { overflow-wrap: anywhere; }
-.badge { display: inline-flex; align-items: center; padding: 0.05rem 0.45rem; border-radius: 999px; background: var(--surface-2); border: 1px solid var(--border); font-size: 0.74rem; color: var(--muted); font-weight: 600; }
+.badge { display: inline-flex; align-items: center; flex-shrink: 0; padding: 0.05rem 0.45rem; border-radius: 999px; background: var(--surface-2); border: 1px solid var(--border); font-size: 0.74rem; color: var(--muted); font-weight: 600; white-space: nowrap; }
+.badge-rec { background: var(--ok-soft); border-color: transparent; color: var(--ok); }
 .chips { display: flex; flex-wrap: wrap; gap: 0.35rem; }
 .skill-group + .skill-group { margin-top: 0.7rem; }
 .skill-group .label { margin-bottom: 0.3rem; }
@@ -349,6 +355,9 @@ dialog.modal::backdrop { background: rgba(10, 14, 20, 0.45); backdrop-filter: bl
   .preview-col { order: -1; }
   .preview-sticky { position: static; max-height: none; overflow: visible; }
   .master-grid, .job-grid { grid-template-columns: 1fr; }
+}
+@media (max-width: 1040px) {
+  .chip .badge { display: none; } /* the header needs ~1010px with it; the model picker still shows it */
 }
 @media (max-width: 720px) {
   .topbar { padding: 0.5rem 0.75rem; gap: 0.5rem; flex-wrap: wrap; }

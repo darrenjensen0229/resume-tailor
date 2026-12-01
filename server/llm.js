@@ -9,9 +9,15 @@ const ANTHROPIC_VERSION = '2026-10-21';
 // Models that accept Anthropic's server-side refusal fallback ("fallbacks": "default").
 const ANTHROPIC_FALLBACK_MODELS = /^claude-(fable-5-[12]|opus-5-5|opus-5|sonnet-5-5)$/;
 
+// Default model per provider: the cheapest one that still tailors well. Picked in Dec 2026 from the
+// providers' price lists and side-by-side runs on the sample resume (gpt-6-luna: $0.10/$0.50 per 1M
+// tokens vs $2/$10 for gpt-6.2-sol; grok-4.3: $1.25/$2.50 vs $2/$6 for grok-4.7, and ~4x faster).
+// The app marks it "Recommended". A model picked in the app, or OPENAI_MODEL / XAI_MODEL, wins.
+export const RECOMMENDED = { openai: 'gpt-6-luna', xai: 'grok-4.3', mock: 'mock' };
+
 export const PROVIDERS = {
-  openai: { label: 'OpenAI', keyEnv: 'OPENAI_API_KEY', modelEnv: 'OPENAI_MODEL', fallbackModel: 'gpt-5.6', efforts: ['minimal', 'low', 'medium', 'high'] },
-  xai: { label: 'xAI Grok', keyEnv: 'XAI_API_KEY', modelEnv: 'XAI_MODEL', fallbackModel: 'grok-4', efforts: ['low', 'high'] },
+  openai: { label: 'OpenAI', keyEnv: 'OPENAI_API_KEY', modelEnv: 'OPENAI_MODEL', fallbackModel: RECOMMENDED.openai, efforts: ['minimal', 'low', 'medium', 'high'] },
+  xai: { label: 'xAI Grok', keyEnv: 'XAI_API_KEY', modelEnv: 'XAI_MODEL', fallbackModel: RECOMMENDED.xai, efforts: ['low', 'high'] },
   anthropic: { label: 'Anthropic Claude', keyEnv: 'ANTHROPIC_API_KEY', modelEnv: 'ANTHROPIC_MODEL', fallbackModel: 'claude-opus-5-5', efforts: ['low', 'medium', 'high', 'xhigh', 'max'] },
   mock: { label: 'Mock (offline test)', keyEnv: 'MOCK_LLM', modelEnv: null, fallbackModel: 'mock', efforts: [] },
 };
@@ -26,7 +32,7 @@ export class ApiError extends Error {
 export function availableProviders(env) {
   return Object.entries(PROVIDERS)
     .filter(([id, p]) => (id === 'mock' ? env.MOCK_LLM === '1' : Boolean(env[p.keyEnv]?.trim())))
-    .map(([id, p]) => ({ id, label: p.label, defaultModel: (p.modelEnv && env[p.modelEnv]?.trim()) || p.fallbackModel, efforts: p.efforts }));
+    .map(([id, p]) => ({ id, label: p.label, defaultModel: (p.modelEnv && env[p.modelEnv]?.trim()) || p.fallbackModel, recommendedModel: RECOMMENDED[id] || '', efforts: p.efforts }));
 }
 
 function keyFor(provider, env) {
@@ -91,8 +97,19 @@ function rankModels(provider, entries) {
     .map((x) => x.id);
 }
 
+/**
+ * The recommended model (if the account offers it) and the default: a listed OPENAI_MODEL / XAI_MODEL /
+ * ANTHROPIC_MODEL, else the recommended model, else the top-ranked one.
+ */
+export function pickDefault(provider, models, env = {}) {
+  const recommended = models.includes(RECOMMENDED[provider]) ? RECOMMENDED[provider] : '';
+  const configured = PROVIDERS[provider]?.modelEnv && env[PROVIDERS[provider].modelEnv]?.trim();
+  const def = (configured && models.includes(configured) ? configured : recommended || models[0]) || PROVIDERS[provider]?.fallbackModel || '';
+  return { default: def, recommended };
+}
+
 export async function listModels(provider, env, signal) {
-  if (provider === 'mock') return { models: ['mock'], default: 'mock' };
+  if (provider === 'mock') return { models: ['mock'], default: 'mock', recommended: 'mock' };
   const key = keyFor(provider, env);
   const url = provider === 'anthropic' ? `${ANTHROPIC}/models?limit=1000` : `${provider === 'openai' ? OPENAI : XAI}/models`;
   const headers = provider === 'anthropic' ? anthropicHeaders(key) : { authorization: `Bearer ${key}` };
@@ -104,8 +121,7 @@ export async function listModels(provider, env, signal) {
     .filter((m) => m?.id && !seen.has(m.id) && seen.add(m.id))
     .map((m) => ({ id: m.id, created: Number(m.created) || (m.created_at ? Math.floor(Date.parse(m.created_at) / 1000) : 0) || 0 }));
   const models = rankModels(provider, entries);
-  const preferred = env[PROVIDERS[provider].modelEnv]?.trim();
-  return { models, default: (preferred && models.includes(preferred) ? preferred : models[0]) || PROVIDERS[provider].fallbackModel };
+  return { models, ...pickDefault(provider, models, env) };
 }
 
 // ---------------------------------------------------------------------------------------------

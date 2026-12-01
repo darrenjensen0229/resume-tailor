@@ -7,7 +7,7 @@ import { renderResumeStep } from './views/resume.js';
 import { renderJobStep } from './views/job.js';
 import { renderReviewStep } from './views/review.js';
 import { openHistory, openSettings } from './views/dialogs.js';
-import { currentAI, ensureModel } from './views/components.js';
+import { currentAI, loadModelList, recommendedBadge } from './views/components.js';
 
 const app = document.getElementById('app');
 const STEPS = [
@@ -70,7 +70,7 @@ function renderShell() {
       }, h('span', { class: 'step-num' }, i < activeIndex ? icon('check', 13) : String(i + 1)), h('span', { class: 'step-label' }, s.label));
     })),
     h('div', { class: 'topbar-actions' },
-      ai ? h('button', { class: 'chip chip-btn', type: 'button', title: 'AI model (change in Settings)', onclick: () => openSettings(ctx) }, icon('sparkles', 14), h('span', { class: 'chip-text' }, ai.model)) : null,
+      ai ? h('button', { class: 'chip chip-btn', type: 'button', title: `AI model${ai.recommended ? ', recommended: the cheapest that still does this job well' : ''} (change in Settings)`, onclick: () => openSettings(ctx) }, icon('sparkles', 14), h('span', { class: 'chip-text' }, ai.model), ai.recommended ? recommendedBadge() : null) : null,
       h('button', { class: 'icon-btn', type: 'button', title: 'Tailored versions', 'aria-label': 'Tailored versions', onclick: () => openHistory(ctx) }, icon('history'), store.docs.length ? h('span', { class: 'dot-count' }, String(store.docs.length)) : null),
       h('button', { class: 'icon-btn', type: 'button', title: 'Settings', 'aria-label': 'Settings', onclick: () => openSettings(ctx) }, icon('settings')),
       h('button', { class: 'icon-btn', type: 'button', title: 'Sign out', 'aria-label': 'Sign out', onclick: signOut }, icon('lock'))),
@@ -112,7 +112,7 @@ function startApp(session) {
   window.addEventListener('hashchange', renderStep);
   if (!store.providers.length) toast('No AI provider keys are configured on the server yet.', { type: 'error', timeout: 9000 });
   renderStep();
-  ensureModel(store).then((changed) => { if (changed) renderShell(); });
+  loadModelList(store).then((changed) => { if (changed) renderShell(); });
 }
 
 window.addEventListener('rt:auth-lost', () => showLock('Your session ended — please sign in again.'));

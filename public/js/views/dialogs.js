@@ -31,7 +31,7 @@ export function openSettings(ctx) {
     title: 'Settings',
     body: [
       h('section', { class: 'settings-sec' }, h('h3', null, 'AI model'),
-        h('p', { class: 'hint' }, 'Keys live on your server. Models are listed live from each provider.'),
+        h('p', { class: 'hint' }, 'Keys live on your server. Models are listed live from each provider. The Recommended model is used unless you pick another one.'),
         modelPicker(store, { onChange: () => ctx.renderShell() })),
       h('section', { class: 'settings-sec' }, h('h3', null, 'Defaults for new versions'),
         h('div', { class: 'grid-2' },

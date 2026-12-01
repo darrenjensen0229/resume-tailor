@@ -1,7 +1,7 @@
 // Step 2 — paste the job description, choose options, tailor.
 import { api } from '../api.js';
-import { debounce, h, icon, toast } from '../util.js';
-import { checkbox, currentAI, modelPicker, progressPanel, segmented } from './components.js';
+import { debounce, h, icon, mount, toast } from '../util.js';
+import { checkbox, currentAI, modelPicker, progressPanel, recommendedBadge, segmented } from './components.js';
 
 export const LENGTH_OPTIONS = [
   { value: 'tight', label: '1 page · tight' },
@@ -42,6 +42,15 @@ export function renderJobStep(root, ctx) {
 
   const runBtn = h('button', { class: 'btn btn-primary btn-lg btn-block', type: 'button', onclick: () => run() }, icon('sparkles'), 'Tailor my resume');
   const runArea = h('div', { class: 'run-area' }, runBtn, h('div', { class: 'hint center' }, 'Ctrl + Enter from the job description also works.'));
+
+  const modelNow = h('span', { class: 'model-now' });
+  const showAI = () => {
+    const ai = currentAI(store);
+    mount(modelNow,
+      h('span', { class: 'hint model-now-text' }, ai ? `${ai.providerLabel} · ${ai.model}${ai.effort ? ` · ${ai.effort}` : ''}` : 'Not configured'),
+      ai?.recommended ? recommendedBadge() : null);
+  };
+  showAI();
 
   const last = store.current();
   const lastLink = last && last.jd.trim() === job.jd.trim() && job.jd.trim()
@@ -101,13 +110,8 @@ export function renderJobStep(root, ctx) {
             checkbox('Tailor the headline under my name', o.aiHeadline, (v) => { o.aiHeadline = v; store.saveJob(); }, 'Otherwise the headline from your master resume is kept'),
             h('label', { class: 'field' }, h('span', { class: 'label' }, 'Extra instructions'), instructions))),
         h('details', { class: 'card card-details' },
-          h('summary', { class: 'card-head' }, h('h2', { class: 'card-title' }, 'AI model'), h('span', { class: 'hint model-now' }, describeAI(store))),
-          h('div', { class: 'card-body' }, modelPicker(store, { onChange: () => { const n = root.querySelector('.model-now'); if (n) n.textContent = describeAI(store); ctx.renderShell(); } }))),
+          h('summary', { class: 'card-head' }, h('h2', { class: 'card-title' }, 'AI model'), modelNow),
+          h('div', { class: 'card-body' }, modelPicker(store, { onChange: () => { showAI(); ctx.renderShell(); } }))),
         runArea))));
   if (!job.jd) jd.focus();
-}
-
-function describeAI(store) {
-  const ai = currentAI(store);
-  return ai ? `${ai.providerLabel} · ${ai.model}${ai.effort ? ` · ${ai.effort}` : ''}` : 'Not configured';
 }
