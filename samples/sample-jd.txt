@@ -1,0 +1,26 @@
+Staff Backend Engineer, Data Platform
+Company: Lumen Payments
+Location: Remote (US)
+
+About the role
+Lumen Payments processes billions of dollars in card payments for small businesses. Our Data Platform team owns the event-driven backbone that moves every transaction from authorization to settlement and into analytics. We are looking for a Staff Backend Engineer to lead the next generation of our streaming platform.
+
+What you'll do
+- Design and build high-throughput, fault-tolerant distributed systems in Go that process payment events in real time.
+- Own our Kafka-based streaming architecture, including change data capture from PostgreSQL and exactly-once delivery guarantees.
+- Define SLOs and improve observability with OpenTelemetry, Prometheus and Grafana; participate in on-call and lead incident response.
+- Drive infrastructure as code with Terraform on AWS and run services on Kubernetes.
+- Mentor engineers, lead design reviews and set technical direction across teams.
+- Partner with product, risk and compliance to deliver features that meet PCI DSS requirements.
+
+What we're looking for
+- 8+ years building backend systems, including several years in Go or a similar language.
+- Deep experience with Kafka or other event streaming platforms and with data pipelines at scale.
+- Strong system design skills: data modeling, caching, consistency, and performance tuning.
+- Experience operating production systems on AWS and Kubernetes, with a strong reliability mindset.
+- Excellent written communication and a track record of mentoring.
+
+Nice to have
+- Payments or fintech experience, PCI DSS or SOC 2 exposure.
+- Experience with Rust.
+- gRPC and API design for internal platforms.

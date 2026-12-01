@@ -1,0 +1,33 @@
+{
+  "version": "0.0.1",
+  "configurations": [
+    {
+      "name": "resume-tailor",
+      "runtimeExecutable": "node",
+      "runtimeArgs": [
+        "--env-file-if-exists=.env",
+        "server.mjs"
+      ],
+      "port": 8787
+    },
+    {
+      "name": "resume-tailor-mock",
+      "runtimeExecutable": "node",
+      "runtimeArgs": [
+        "--env-file=dev/mock.env",
+        "server.mjs"
+      ],
+      "port": 8788
+    },
+    {
+      "name": "resume-tailor-test",
+      "runtimeExecutable": "node",
+      "runtimeArgs": [
+        "--env-file-if-exists=.env",
+        "--env-file=dev/local-test.env",
+        "server.mjs"
+      ],
+      "port": 8789
+    }
+  ]
+}

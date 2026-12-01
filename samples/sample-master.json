@@ -1,0 +1,134 @@
+{
+  "basics": {
+    "name": "Jordan Rivera",
+    "headline": "Senior Software Engineer",
+    "email": "jordan.rivera@example.com",
+    "phone": "(555) 010-2345",
+    "location": "Seattle, WA",
+    "links": [
+      { "label": "LinkedIn", "url": "linkedin.com/in/jordan-rivera-example" },
+      { "label": "GitHub", "url": "github.com/jrivera-example" }
+    ]
+  },
+  "summary": "Software engineer with 9 years of experience building distributed backend systems, data pipelines and developer tooling. Comfortable across the stack, from Go and Python services to React front ends, with a focus on reliability, performance and clear technical communication.",
+  "skills": [
+    { "category": "Languages", "items": ["Go", "Python", "TypeScript", "JavaScript", "Java", "SQL", "Bash"] },
+    { "category": "Backend & Data", "items": ["PostgreSQL", "Redis", "Kafka", "gRPC", "REST APIs", "GraphQL", "Apache Spark", "Airflow", "dbt"] },
+    { "category": "Cloud & DevOps", "items": ["AWS (EC2, ECS, Lambda, S3, DynamoDB)", "Terraform", "Docker", "Kubernetes", "GitHub Actions", "Datadog", "Prometheus", "Grafana"] },
+    { "category": "Frontend", "items": ["React", "Next.js", "Redux", "Tailwind CSS"] },
+    { "category": "Practices", "items": ["System design", "Code review", "Incident response", "Mentoring", "Agile/Scrum", "Technical writing"] }
+  ],
+  "experience": [
+    {
+      "company": "Northwind Analytics",
+      "title": "Senior Software Engineer",
+      "location": "Seattle, WA",
+      "start": "Mar 2021",
+      "end": "Present",
+      "bullets": [
+        "Led the redesign of the event ingestion platform from a monolithic Python service to Go microservices on Kubernetes, raising sustained throughput from 40k to 220k events per second.",
+        "Designed a Kafka-based change-data-capture pipeline that replicated 1.2 TB/day from PostgreSQL to the analytics warehouse with under 5 minutes of lag.",
+        "Cut p99 API latency by 63% by introducing Redis caching, query batching and connection pooling for the customer-facing reporting API.",
+        "Owned on-call for the ingestion team; wrote runbooks and automated remediation that reduced pages by 45% year over year.",
+        "Mentored 4 engineers (2 promoted to senior) and ran the team's design review process.",
+        "Partnered with product and data science to launch anomaly detection alerts used by 300+ enterprise customers.",
+        "Migrated infrastructure provisioning to Terraform modules, eliminating manual AWS console changes.",
+        "Built internal CLI tooling in Go that standardized service scaffolding across 12 teams.",
+        "Introduced contract testing with Pact between 9 services, catching breaking API changes before deployment.",
+        "Drove the adoption of OpenTelemetry tracing across the platform."
+      ]
+    },
+    {
+      "company": "Northwind Analytics",
+      "title": "Software Engineer II",
+      "location": "Seattle, WA",
+      "start": "Jun 2019",
+      "end": "Feb 2021",
+      "bullets": [
+        "Built the first version of the reporting API in Python (FastAPI) serving 2M requests per day.",
+        "Implemented role-based access control and audit logging to meet SOC 2 requirements.",
+        "Reduced AWS spend by $180K per year by right-sizing ECS services and moving cold data to S3 Glacier.",
+        "Developed Airflow DAGs and dbt models for daily revenue reporting.",
+        "Wrote integration test suites that raised coverage from 38% to 81%."
+      ]
+    },
+    {
+      "company": "Bluefin Health",
+      "title": "Software Engineer",
+      "location": "Portland, OR",
+      "start": "Aug 2016",
+      "end": "May 2019",
+      "bullets": [
+        "Developed HIPAA-compliant patient scheduling services in Java (Spring Boot) handling 50k appointments per week.",
+        "Built a React and Redux dashboard for clinic administrators, replacing a legacy jQuery application.",
+        "Integrated with HL7 FHIR APIs from three EHR vendors.",
+        "Automated deployments with Jenkins and Docker, shortening release cycles from two weeks to two days.",
+        "Participated in on-call rotation and post-incident reviews.",
+        "Created a load-testing harness with Gatling that uncovered a database connection leak before launch."
+      ]
+    },
+    {
+      "company": "Cascade Retail Group",
+      "title": "Junior Developer",
+      "location": "Tacoma, WA",
+      "start": "Jul 2015",
+      "end": "Jul 2016",
+      "bullets": [
+        "Maintained PHP e-commerce storefront and MySQL database for 40 retail locations.",
+        "Built inventory sync scripts in Python between the POS system and the online store.",
+        "Fixed accessibility issues to meet WCAG 2.0 AA guidelines."
+      ]
+    },
+    {
+      "company": "University of Washington IT Services",
+      "title": "Student Developer (Part-time)",
+      "location": "Seattle, WA",
+      "start": "Sep 2013",
+      "end": "Jun 2015",
+      "bullets": [
+        "Built internal tools for help-desk ticket triage in Python and Django.",
+        "Supported 2,000+ students and staff with account and network issues."
+      ]
+    }
+  ],
+  "projects": [
+    {
+      "name": "Trailhead",
+      "subtitle": "Open-source feature flag service (Go, PostgreSQL, React)",
+      "link": "github.com/jrivera-example/trailhead",
+      "start": "2022",
+      "end": "Present",
+      "bullets": [
+        "Feature flag service with percentage rollouts and audit history; 1.1k GitHub stars.",
+        "Wrote a TypeScript SDK with offline evaluation and streaming updates."
+      ]
+    },
+    {
+      "name": "Pantry Planner",
+      "subtitle": "Meal planning app (Next.js, Supabase)",
+      "link": "",
+      "start": "2020",
+      "end": "",
+      "bullets": ["Side project used by 600 monthly active users; built recipe parsing with spaCy."]
+    }
+  ],
+  "education": [
+    {
+      "institution": "University of Washington",
+      "degree": "B.S. Computer Science",
+      "location": "Seattle, WA",
+      "start": "2011",
+      "end": "2015",
+      "details": ["GPA 3.7/4.0, Dean's List (6 quarters)", "Capstone: Real-time bus arrival prediction using Kafka and Spark Streaming"]
+    }
+  ],
+  "certifications": [
+    { "name": "AWS Certified Solutions Architect – Associate", "issuer": "Amazon Web Services", "date": "2022" },
+    { "name": "Certified Kubernetes Application Developer (CKAD)", "issuer": "CNCF", "date": "2021" }
+  ],
+  "other": [
+    { "title": "Awards", "items": ["Northwind Analytics Engineering Excellence Award, 2023", "Hackathon winner, Seattle Civic Hack, 2017"] },
+    { "title": "Languages", "items": ["English (native), Spanish (professional working proficiency)"] }
+  ],
+  "sectionOrder": ["summary", "skills", "experience", "projects", "education", "certifications", "other:Awards", "other:Languages"]
+}
