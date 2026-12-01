@@ -13,7 +13,9 @@ import { availableProviders, cursorPlanOn, providerNotice } from './server/llm.j
 const root = path.dirname(fileURLToPath(import.meta.url));
 const pub = path.join(root, 'public');
 const port = Number(process.env.PORT) || 8787;
-const host = process.env.HOST || '127.0.0.1';
+// Render (which sets RENDER=true) only routes traffic to apps listening on 0.0.0.0. Elsewhere the default
+// stays on this computer only; set HOST=0.0.0.0 on other hosts.
+const host = process.env.HOST || (process.env.RENDER ? '0.0.0.0' : '127.0.0.1');
 
 const TYPES = {
   '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.mjs': 'text/javascript; charset=utf-8',
@@ -89,7 +91,8 @@ function serveStatic(pathname, res) {
 
 server.listen(port, host, () => {
   const providers = availableProviders(process.env).map((p) => p.label);
-  console.log(`\n  Resume Tailor → http://localhost:${port}/`);
+  const address = (process.env.RENDER_EXTERNAL_URL || `http://localhost:${port}`).replace(/\/+$/, '');
+  console.log(`\n  Resume Tailor → ${address}/  (listening on ${host}:${port})`);
   if (!process.env.APP_PASSWORD || process.env.APP_PASSWORD.length < 10) {
     console.log('  ⚠ APP_PASSWORD is missing or shorter than 10 characters — copy .env.example to .env and fill it in.');
   }

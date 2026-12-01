@@ -64,7 +64,9 @@ Open http://localhost:8787 and sign in with your password.
 
 CLI alternative (no GitHub needed): run `npx vercel`, then `npx vercel env add APP_PASSWORD` (repeat for each key), then `npx vercel --prod`.
 
-**Other hosts:** anything that runs Node 22.9+ works, for example a Render free web service, a VPS, or your own PC behind Cloudflare Tunnel. Use `npm start` as the start command, set `HOST=0.0.0.0` and `PORT`, add the same environment variables, and serve it over HTTPS.
+**Render:** create one **Web Service** from the repo; it serves both the pages and the API. Build command `npm ci --omit=dev`, start command `npm start`, health check path `/api/session`, and add `NODE_VERSION=24` plus the same environment variables. On Render the server listens on 0.0.0.0 by itself. The free plan sleeps after 15 idle minutes (the next visit takes about a minute), and its 0.1 CPU may be slow for the Cursor plan.
+
+**Other hosts:** anything that runs Node 22.13+ works, for example a VPS or your own PC behind Cloudflare Tunnel. Use `npm start` as the start command, set `HOST=0.0.0.0` and `PORT`, add the same environment variables, and serve it over HTTPS.
 
 > Changing `APP_PASSWORD` (or setting `SESSION_SECRET`) signs out every device. Every wrong password is answered slowly, and 8 failures from one IP lock that IP out for 15 minutes (tracked per server instance).
 
