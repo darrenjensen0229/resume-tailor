@@ -87,7 +87,8 @@ function getModels(provider) {
   return modelCache.get(provider);
 }
 
-const MODEL_PREFIX = { openai: /^(gpt-|o\d|chatgpt-|ft:)/, xai: /^grok/, anthropic: /^claude-/ };
+// The Cursor plan only takes Composer and Grok models (the server enforces this in server/cursor.js).
+const MODEL_PREFIX = { openai: /^(gpt-|o\d|chatgpt-|ft:)/, xai: /^grok/, anthropic: /^claude-/, cursor: /^(composer|grok)-/i };
 /** Guards against a model id from one provider being sent to another. */
 function belongsTo(providerId, model) {
   const re = MODEL_PREFIX[providerId];
@@ -193,11 +194,12 @@ export function modelPicker(store, { onChange } = {}) {
     note.textContent = '';
     showRecommendation();
     const before = JSON.stringify(currentAI(store));
+    const typed = conf?.customModels !== false; // the Cursor plan only offers its listed models
     let models = [];
     try {
       ({ models } = await getModels(pid));
     } catch (e) {
-      note.textContent = `Couldn't load the model list (${e.message}). You can still type a model id.`;
+      note.textContent = `Couldn't load the model list (${e.message}).${typed ? ' You can still type a model id.' : ''}`;
     }
     if (providerSel.value !== pid) return; // switched meanwhile
     if (store.settings.modelPicks?.[pid] && !pickedModel(store, pid)) savePick(store, pid, ''); // e.g. a gpt-* id saved under xAI
@@ -207,9 +209,9 @@ export function modelPicker(store, { onChange } = {}) {
     const ids = [...new Set([d.recommended, current, ...models])].filter(Boolean);
     modelSel.replaceChildren(
       ...ids.map((id) => h('option', { value: id }, label(id))),
-      h('option', { value: '__custom' }, 'Other model id…'),
+      ...(typed ? [h('option', { value: '__custom' }, 'Other model id…')] : []), // replaceChildren would print a null
     );
-    modelSel.value = current || '__custom';
+    modelSel.value = current || (typed ? '__custom' : ids[0] || '');
     modelSel.disabled = false;
     custom.hidden = modelSel.value !== '__custom';
     showRecommendation();

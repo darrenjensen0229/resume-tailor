@@ -7,7 +7,7 @@
 //   GET  /api/models?provider=openai                 → { models, default }
 //   POST /api/extract   { text, provider, model, effort }              → NDJSON stream → { resume }
 //   POST /api/tailor    { master, jd, options, provider, model, effort } → NDJSON stream → { resume, warnings, keywords, notes }
-import { ApiError, PROVIDERS, availableProviders, generateJSON, listModels, providerNotice } from './llm.js';
+import { ApiError, PROVIDERS, availableProviders, generateJSON, listModels, modelAllowed, providerNotice } from './llm.js';
 import { EXTRACT_SYSTEM, LENGTHS, MASTER_SCHEMA, TAILOR_SCHEMA, TAILOR_SYSTEM, extractUserPrompt, tailorUserPrompt } from './prompts.js';
 import { mergeTailored, normalizeResume } from '../public/js/resume-model.js';
 import * as auth from './auth.js';
@@ -160,6 +160,7 @@ function aiOptions(body, env) {
   const provider = checkProvider(body.provider, env);
   const conf = availableProviders(env).find((p) => p.id === provider);
   const model = typeof body.model === 'string' && /^[\w.:\-/@]{1,100}$/.test(body.model) ? body.model : conf.defaultModel;
+  if (!modelAllowed(provider, model)) throw new ApiError(`"${model}" isn't available here: the Cursor plan only uses Composer and Grok models. Pick one in Settings.`, 400);
   const effort = PROVIDERS[provider].efforts.includes(body.effort) ? body.effort : '';
   return { provider, model, effort };
 }

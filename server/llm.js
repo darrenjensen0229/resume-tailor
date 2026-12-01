@@ -1,7 +1,7 @@
 // LLM provider adapters. The OpenAI, xAI and Anthropic ones use only fetch and web streams; the Cursor
 // plan one (cursor.js) uses Cursor's Node SDK. API keys come from server env vars.
 import { ApiError } from './errors.js';
-import { cursorGenerate, cursorModels, cursorPlanOn } from './cursor.js';
+import { cursorGenerate, cursorModelAllowed, cursorModels, cursorPlanOn } from './cursor.js';
 import { schemaHint } from './prompts.js';
 
 export { ApiError, cursorPlanOn };
@@ -41,7 +41,22 @@ export function availableProviders(env) {
       if ((id === 'cursor') !== cursorPlan) return false;
       return Boolean(env[p.keyEnv]?.trim());
     })
-    .map(([id, p]) => ({ id, label: p.label, defaultModel: (p.modelEnv && env[p.modelEnv]?.trim()) || p.fallbackModel, recommendedModel: RECOMMENDED[id] || '', efforts: p.efforts }));
+    .map(([id, p]) => {
+      const envModel = p.modelEnv && env[p.modelEnv]?.trim();
+      return {
+        id,
+        label: p.label,
+        defaultModel: (envModel && modelAllowed(id, envModel) ? envModel : '') || p.fallbackModel,
+        recommendedModel: RECOMMENDED[id] || '',
+        efforts: p.efforts,
+        customModels: id !== 'cursor', // whether the app may send a typed model id that isn't in the list
+      };
+    });
+}
+
+/** Whether `model` may be used with `provider`: the Cursor plan only takes Composer and Grok models. */
+export function modelAllowed(provider, model) {
+  return provider !== 'cursor' || cursorModelAllowed(model);
 }
 
 /** What to tell the user when no real provider is usable; '' when one is. */

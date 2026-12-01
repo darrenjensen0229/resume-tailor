@@ -112,21 +112,34 @@ test('a Cursor run is a locked-down plain model call, and its files are deleted 
 test('Cursor errors become clear API errors; a bad key is not retried', async () => {
   await assert.rejects(ask({ env: { ...PLAN, CURSOR_API_KEY: 'bad' } }), (e) => e.status === 401 && /CURSOR_API_KEY/.test(e.message));
   await assert.rejects(listModels('cursor', { ...PLAN, CURSOR_API_KEY: 'bad' }), (e) => e.status === 401);
-  useSdk({ fail: { 1: 'Model "nope" is not available on your plan' } });
-  await assert.rejects(ask({ model: 'nope' }), (e) => e.status === 404 && /another model/.test(e.message));
+  useSdk({ fail: { 1: 'Model "grok-9" is not available on your plan' } });
+  await assert.rejects(ask({ model: 'grok-9' }), (e) => e.status === 404 && /another model/.test(e.message));
   assert.equal(sdk.runs.length, 1);
   useSdk({ fail: { 1: "You've hit your usage limit. Switch to a different model or set a Spend Limit to continue with this model." } });
-  await assert.rejects(ask({ model: 'gpt-5.6-luna' }), (e) => e.status === 402 && /usage limit/.test(e.message));
+  await assert.rejects(ask({ model: 'grok-4.7' }), (e) => e.status === 402 && /usage limit/.test(e.message));
   assert.equal(sdk.runs.length, 1, 'a used-up allowance is not retried');
 });
 
 test('models run at standard speed, not the pricier Fast variant', async () => {
   const fastParam = { id: 'fast', values: [{ value: 'false' }, { value: 'true' }] };
-  useSdk({ models: [{ id: 'composer-2.5', displayName: 'Composer 2.5', parameters: [fastParam] }, { id: 'kimi-k3', displayName: 'Kimi K3', parameters: [] }] });
+  useSdk({ models: [{ id: 'composer-2.5', displayName: 'Composer 2.5', parameters: [fastParam] }, { id: 'grok-4.5', displayName: 'Grok 4.5', parameters: [] }] });
   await ask();
   assert.deepEqual(sdk.runs[0].opts.model, { id: 'composer-2.5', params: [{ id: 'fast', value: 'false' }] });
-  await ask({ model: 'kimi-k3' });
-  assert.deepEqual(sdk.runs[1].opts.model, { id: 'kimi-k3' }, 'no fast option: left as is');
+  await ask({ model: 'grok-4.5' });
+  assert.deepEqual(sdk.runs[1].opts.model, { id: 'grok-4.5' }, 'no fast option: left as is');
+});
+
+test('the Cursor plan offers and accepts only Composer and Grok models', async () => {
+  useSdk({ models: ['default', 'grok-4.7', 'composer-2.5', 'gpt-5.6-luna', 'claude-opus-5-5', 'composer-2', 'gemini-4-neon'] });
+  assert.deepEqual((await listModels('cursor', PLAN)).models, ['grok-4.7', 'composer-2.5', 'composer-2']);
+  for (const model of ['gpt-5.6-luna', 'claude-opus-5-5', 'default']) {
+    await assert.rejects(ask({ model }), (e) => e.status === 400 && /Composer and Grok/.test(e.message), model);
+  }
+  assert.equal(sdk.runs.length, 0, 'nothing reached Cursor');
+  const [cursor] = availableProviders({ ...PLAN, CURSOR_MODEL: 'gpt-5.6-luna' });
+  assert.equal(cursor.defaultModel, RECOMMENDED.cursor, 'a disallowed CURSOR_MODEL is ignored');
+  assert.equal(cursor.customModels, false, 'no "Other model id" in the app');
+  assert.equal(availableProviders(KEYS)[0].customModels, true);
 });
 
 test('cancelling stops the Cursor run and still cleans up', async () => {
@@ -160,7 +173,7 @@ test('the API tailors through the Cursor plan only while the flag is on', async 
   const jd = fs.readFileSync(new URL('../../samples/sample-jd.txt', import.meta.url), 'utf8');
   const options = { length: 'standard', keepAllJobs: true, includeSummary: true, aiHeadline: false, instructions: '' };
   useSdk({ reply: JSON.stringify(await mockGenerate({ mock: { kind: 'tailor', master, jd, options } })) });
-  const post = (e, provider) => handleApi(new Request(`${BASE}/api/tailor`, { method: 'POST', headers: { 'content-type': 'application/json', cookie }, body: JSON.stringify({ provider, master, jd, options }) }), e);
+  const post = (e, provider, model) => handleApi(new Request(`${BASE}/api/tailor`, { method: 'POST', headers: { 'content-type': 'application/json', cookie }, body: JSON.stringify({ provider, model, master, jd, options }) }), e);
 
   const lines = (await (await post(env, 'cursor')).text()).trim().split('\n').map((l) => JSON.parse(l));
   const result = lines.find((l) => l.type === 'result');
@@ -170,4 +183,7 @@ test('the API tailors through the Cursor plan only while the flag is on', async 
 
   assert.equal((await post({ ...env, USE_CURSOR_PLAN: 'off' }, 'cursor')).status, 400, 'flag off: the Cursor plan is not used');
   assert.equal((await post(env, 'openai')).status, 400, 'flag on: OpenAI is not used even with its key set');
+  const refused = await post(env, 'cursor', 'claude-opus-5-5');
+  assert.equal(refused.status, 400, 'only Composer and Grok on the Cursor plan');
+  assert.match((await refused.json()).error, /Composer and Grok/);
 });

@@ -19,6 +19,11 @@ export function cursorPlanOn(env) {
   return /^(1|true|on|yes)$/i.test(String(env?.USE_CURSOR_PLAN ?? '').trim());
 }
 
+// Only Cursor's own models, Composer and Grok, are offered and accepted on the Cursor plan; the plan's
+// other models (GPT, Claude, Gemini, …) are hidden and refused. public/js/views/components.js mirrors this.
+const ALLOWED_MODELS = /^(composer|grok)-/i;
+export const cursorModelAllowed = (id) => ALLOWED_MODELS.test(String(id || ''));
+
 const ROOT = path.join(os.tmpdir(), 'resume-tailor-cursor');
 let loader = () => import('@cursor/sdk');
 let sdkPromise = null;
@@ -42,7 +47,7 @@ function loadSdk() {
   return sdkPromise;
 }
 
-/** Model ids the plan offers, in Cursor's order. */
+/** The plan's Composer and Grok model ids, in Cursor's order. */
 export async function cursorModels(key) {
   const { Cursor } = await loadSdk();
   let list;
@@ -52,7 +57,7 @@ export async function cursorModels(key) {
     throw toApiError(e);
   }
   catalog = Promise.resolve(toCatalog(list));
-  return [...new Set((list || []).map((m) => m?.id).filter((id) => typeof id === 'string' && id))];
+  return [...new Set((list || []).map((m) => m?.id).filter((id) => typeof id === 'string' && cursorModelAllowed(id)))];
 }
 
 const toCatalog = (list) => new Map((list || []).filter((m) => m?.id).map((m) => [m.id, m]));
@@ -74,6 +79,7 @@ async function modelSelection(sdk, key, model) {
 
 /** One prompt → the model's text reply. `user` must already ask for JSON (there is no JSON-schema mode). */
 export async function cursorGenerate({ key, model, system, user, signal, progress }) {
+  if (!cursorModelAllowed(model)) throw new ApiError(`"${model}" isn't available here: the Cursor plan only uses Composer and Grok models. Pick one in Settings.`, 400);
   const sdk = await loadSdk();
   await fs.mkdir(ROOT, { recursive: true });
   const dir = await fs.mkdtemp(path.join(ROOT, 'run-'));

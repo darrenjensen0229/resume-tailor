@@ -9,7 +9,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { PROVIDERS, availableProviders, cursorPlanOn, generateJSON, listModels, providerNotice } from '../server/llm.js';
+import { PROVIDERS, availableProviders, cursorPlanOn, generateJSON, listModels, modelAllowed, providerNotice } from '../server/llm.js';
 import { EXTRACT_SYSTEM, MASTER_SCHEMA, TAILOR_SCHEMA, TAILOR_SYSTEM, extractUserPrompt, tailorUserPrompt } from '../server/prompts.js';
 import { factCheck, keywordCoverage, mergeTailored, normalizeResume } from '../public/js/resume-model.js';
 
@@ -108,9 +108,11 @@ for (const p of providers) {
     const list = await listModels(p.id, env, AbortSignal.timeout(30_000));
     ok(`API key accepted — ${list.models.length} usable model${list.models.length === 1 ? '' : 's'} (${secs(t0)})`);
     const configured = conf.modelEnv && env[conf.modelEnv]?.trim();
-    model = configured || list.default;
-    if (configured && !list.models.includes(configured)) warn(`${conf.modelEnv}=${configured} is not in your account's model list`);
-    info(`will use: ${model}${configured ? ` (from ${conf.modelEnv})` : `${model === list.recommended ? ' (recommended default' : ' (default'}; pick another in the app’s Settings)`}`);
+    const allowed = !configured || modelAllowed(p.id, configured);
+    model = configured && allowed ? configured : list.default;
+    if (!allowed) warn(`${conf.modelEnv}=${configured} is ignored: the Cursor plan only uses Composer and Grok models`);
+    else if (configured && !list.models.includes(configured)) warn(`${conf.modelEnv}=${configured} is not in your account's model list`);
+    info(`will use: ${model}${configured && allowed ? ` (from ${conf.modelEnv})` : `${model === list.recommended ? ' (recommended default' : ' (default'}; pick another in the app’s Settings)`}`);
     if (list.models.length) info(`top models: ${list.models.slice(0, 6).join(', ')}`);
   } catch (e) {
     bad(`could not list models: ${e.message}`);
