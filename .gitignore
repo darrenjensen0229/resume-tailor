@@ -13,3 +13,5 @@ samples/*.pdf
 samples/*.docx
 dev/local-test.env
 output/
+# temporary local test fixtures (may contain personal data)
+public/__test/
