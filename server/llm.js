@@ -1,6 +1,10 @@
-// LLM provider adapters. Web-standard only (fetch, streams, TextDecoder) so the same code runs on
-// Node 18+, Vercel Functions, and any other fetch-based runtime. API keys come from server env vars.
+// LLM provider adapters. The OpenAI, xAI and Anthropic ones use only fetch and web streams; the Cursor
+// plan one (cursor.js) uses Cursor's Node SDK. API keys come from server env vars.
+import { ApiError } from './errors.js';
+import { cursorGenerate, cursorModels, cursorPlanOn } from './cursor.js';
 import { schemaHint } from './prompts.js';
+
+export { ApiError, cursorPlanOn };
 
 const OPENAI = 'https://api.openai.com/v1';
 const XAI = 'https://api.x.ai/v1';
@@ -12,27 +16,40 @@ const ANTHROPIC_FALLBACK_MODELS = /^claude-(fable-5-[12]|opus-5-5|opus-5|sonnet-
 // Default model per provider: the cheapest one that still tailors well. Picked in Dec 2026 from the
 // providers' price lists and side-by-side runs on the sample resume (gpt-6-luna: $0.10/$0.50 per 1M
 // tokens vs $2/$10 for gpt-6.2-sol; grok-4.3: $1.25/$2.50 vs $2/$6 for grok-4.7, and ~4x faster).
-// The app marks it "Recommended". A model picked in the app, or OPENAI_MODEL / XAI_MODEL, wins.
-export const RECOMMENDED = { openai: 'gpt-6-luna', xai: 'grok-4.3', mock: 'mock' };
+// Cursor plan: composer-2.5, Cursor's own model on the plan's included usage ($0.50/$2.50 beyond it, vs
+// $2/$6 for Grok 4.5–4.7); it kept every fact and tailored the sample about as well as gpt-6-luna.
+// The app marks it "Recommended". A model picked in the app, or OPENAI_MODEL / XAI_MODEL / CURSOR_MODEL, wins.
+export const RECOMMENDED = { openai: 'gpt-6-luna', xai: 'grok-4.3', cursor: 'composer-2.5', mock: 'mock' };
 
 export const PROVIDERS = {
   openai: { label: 'OpenAI', keyEnv: 'OPENAI_API_KEY', modelEnv: 'OPENAI_MODEL', fallbackModel: RECOMMENDED.openai, efforts: ['minimal', 'low', 'medium', 'high'] },
   xai: { label: 'xAI Grok', keyEnv: 'XAI_API_KEY', modelEnv: 'XAI_MODEL', fallbackModel: RECOMMENDED.xai, efforts: ['low', 'high'] },
   anthropic: { label: 'Anthropic Claude', keyEnv: 'ANTHROPIC_API_KEY', modelEnv: 'ANTHROPIC_MODEL', fallbackModel: 'claude-opus-5-5', efforts: ['low', 'medium', 'high', 'xhigh', 'max'] },
+  cursor: { label: 'Cursor plan', keyEnv: 'CURSOR_API_KEY', modelEnv: 'CURSOR_MODEL', fallbackModel: RECOMMENDED.cursor, efforts: [] },
   mock: { label: 'Mock (offline test)', keyEnv: 'MOCK_LLM', modelEnv: null, fallbackModel: 'mock', efforts: [] },
 };
 
-export class ApiError extends Error {
-  constructor(message, status = 500) {
-    super(message);
-    this.status = status;
-  }
+/**
+ * Providers the server can use. USE_CURSOR_PLAN is the switch between the two setups: on → only the
+ * Cursor plan (the OpenAI / xAI / Anthropic keys are ignored, so nothing bills them); off → only those keys.
+ */
+export function availableProviders(env) {
+  const cursorPlan = cursorPlanOn(env);
+  return Object.entries(PROVIDERS)
+    .filter(([id, p]) => {
+      if (id === 'mock') return env.MOCK_LLM === '1';
+      if ((id === 'cursor') !== cursorPlan) return false;
+      return Boolean(env[p.keyEnv]?.trim());
+    })
+    .map(([id, p]) => ({ id, label: p.label, defaultModel: (p.modelEnv && env[p.modelEnv]?.trim()) || p.fallbackModel, recommendedModel: RECOMMENDED[id] || '', efforts: p.efforts }));
 }
 
-export function availableProviders(env) {
-  return Object.entries(PROVIDERS)
-    .filter(([id, p]) => (id === 'mock' ? env.MOCK_LLM === '1' : Boolean(env[p.keyEnv]?.trim())))
-    .map(([id, p]) => ({ id, label: p.label, defaultModel: (p.modelEnv && env[p.modelEnv]?.trim()) || p.fallbackModel, recommendedModel: RECOMMENDED[id] || '', efforts: p.efforts }));
+/** What to tell the user when no real provider is usable; '' when one is. */
+export function providerNotice(env) {
+  if (availableProviders(env).some((p) => p.id !== 'mock')) return '';
+  if (cursorPlanOn(env)) return 'USE_CURSOR_PLAN is on, but CURSOR_API_KEY is not set on the server.';
+  if (env.CURSOR_API_KEY?.trim()) return 'CURSOR_API_KEY is set, but USE_CURSOR_PLAN is off. Set USE_CURSOR_PLAN=on to use your Cursor plan.';
+  return 'No AI provider keys are configured on the server yet.';
 }
 
 function keyFor(provider, env) {
@@ -111,6 +128,10 @@ export function pickDefault(provider, models, env = {}) {
 export async function listModels(provider, env, signal) {
   if (provider === 'mock') return { models: ['mock'], default: 'mock', recommended: 'mock' };
   const key = keyFor(provider, env);
+  if (provider === 'cursor') {
+    const models = await cursorModels(key);
+    return { models, ...pickDefault(provider, models, env) };
+  }
   const url = provider === 'anthropic' ? `${ANTHROPIC}/models?limit=1000` : `${provider === 'openai' ? OPENAI : XAI}/models`;
   const headers = provider === 'anthropic' ? anthropicHeaders(key) : { authorization: `Bearer ${key}` };
   const res = await fetch(url, { headers, signal });
@@ -135,6 +156,12 @@ export async function generateJSON(opts) {
   if (opts.provider === 'mock') {
     const { mockGenerate } = await import('./mock.js');
     return mockGenerate(opts);
+  }
+  if (opts.provider === 'cursor') {
+    // The Cursor SDK has no JSON-schema output mode: ask for JSON in the prompt and parse the reply.
+    const key = keyFor('cursor', opts.env);
+    const text = await withRetry(() => cursorGenerate({ ...opts, key, user: opts.user + schemaHint(opts.schema) }), opts);
+    return parseJSONLoose(text);
   }
   const call = { openai: callOpenAI, xai: callXai, anthropic: callAnthropic }[opts.provider];
   if (!call) throw new ApiError(`Unknown provider "${opts.provider}".`, 400);

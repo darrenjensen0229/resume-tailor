@@ -8,7 +8,7 @@ import path from 'node:path';
 import { Readable } from 'node:stream';
 import { fileURLToPath } from 'node:url';
 import { handleApi } from './server/api.js';
-import { availableProviders } from './server/llm.js';
+import { availableProviders, cursorPlanOn, providerNotice } from './server/llm.js';
 
 const root = path.dirname(fileURLToPath(import.meta.url));
 const pub = path.join(root, 'public');
@@ -93,5 +93,8 @@ server.listen(port, host, () => {
   if (!process.env.APP_PASSWORD || process.env.APP_PASSWORD.length < 10) {
     console.log('  ⚠ APP_PASSWORD is missing or shorter than 10 characters — copy .env.example to .env and fill it in.');
   }
-  console.log(`  Providers: ${providers.length ? providers.join(', ') : 'none configured (add API keys to .env)'}\n`);
+  const notice = providerNotice(process.env);
+  console.log(`  Providers: ${providers.length ? providers.join(', ') : 'none configured (add API keys to .env)'}`);
+  console.log(`  Cursor plan: ${cursorPlanOn(process.env) ? 'on (USE_CURSOR_PLAN), other provider keys are ignored' : 'off'}`);
+  console.log(notice ? `  ⚠ ${notice}\n` : '');
 });

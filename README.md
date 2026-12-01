@@ -4,7 +4,7 @@ A private, single-user resume tailoring app: upload your long master resume once
 
 - **One client + one small server.** A static HTML/CSS/JS client and a tiny Node.js API (no framework, no database).
 - **One password, no accounts.** `APP_PASSWORD` unlocks it; sessions are HttpOnly, signed cookies.
-- **Your API keys stay on the server** (OpenAI, xAI Grok, optional Anthropic) and never reach the browser.
+- **Your API keys stay on the server** (OpenAI, xAI Grok, optional Anthropic) and never reach the browser. Or switch one flag to run everything on your **Cursor plan** instead.
 - **Facts are locked in code, not just in the prompt.** The AI only returns rewritten bullets, a summary and skill selections, keyed by entry id. Company, title, dates, location, education, certifications and contact details are always copied verbatim from your master resume. Numbers and keywords that aren't in your master resume are flagged in the editor.
 - **Change template at the end.** Five ATS-friendly templates (Classic, Modern, Compact, Elegant, Executive) re-render the same JSON instantly, with accent color, text size, spacing, margins, Letter/A4, auto-fit to one page and trim-to-fit.
 - **Free to host** on Vercel's Hobby plan, or run it anywhere with `npm start`.
@@ -30,14 +30,14 @@ Browser (public/)                                     Server (server/, Node.js)
 
 ## Run it locally
 
-Requires Node.js 22.9 or newer.
+Requires Node.js 22.13 or newer.
 
 ```powershell
 copy .env.example .env
 notepad .env
 ```
 
-Fill in `APP_PASSWORD` (10+ characters; a 4–5 word passphrase is ideal) and your keys (`OPENAI_API_KEY`, `XAI_API_KEY`; `ANTHROPIC_API_KEY` is optional). Then check that each key, model and request format works. Listing models is free, and the tiny test request costs under a cent; only fictional sample text is sent:
+Fill in `APP_PASSWORD` (10+ characters; a 4–5 word passphrase is ideal) and your keys (`OPENAI_API_KEY`, `XAI_API_KEY`; `ANTHROPIC_API_KEY` is optional). To use your Cursor plan instead, set `USE_CURSOR_PLAN=on` and `CURSOR_API_KEY`, and run `npm install` once (see [Using your Cursor plan](#using-your-cursor-plan)). Then check that each key, model and request format works. Listing models is free, and the tiny test request costs under a cent; only fictional sample text is sent:
 
 ```powershell
 npm run check
@@ -53,13 +53,13 @@ Open http://localhost:8787 and sign in with your password.
 
 **Try it without API keys:** `npm run dev:mock` starts an offline mock provider at http://localhost:8788. The mock's password is in `dev/mock.env`. The mock doesn't really rewrite anything; it picks and trims bullets by keyword overlap so you can exercise the whole UI.
 
-`npm test` runs the unit and API tests (locked-field merge, fact checks, keyword matching, auth, streaming). `npm install` is only needed if you want to re-copy the vendored libraries and fonts with `npm run vendor`; the app itself has no runtime dependencies.
+`npm test` runs the unit and API tests (locked-field merge, fact checks, keyword matching, auth, streaming). `npm install` installs Cursor's SDK, which only the Cursor plan uses, and the tools that re-copy the vendored libraries and fonts (`npm run vendor`). With your own provider keys, the app runs without it.
 
 ## Deploy for free on Vercel
 
 1. Put this folder in a **private** GitHub repository. `.env` is git-ignored, so your keys are not committed.
 2. On vercel.com: **Add New → Project → import the repo.** Leave **Framework Preset** on **Other** and the build command empty; `vercel.json` already sets the output directory to `public` and allows API functions to run for up to 300 s.
-3. Under **Settings → Environment Variables**, add `APP_PASSWORD`, `OPENAI_API_KEY` and `XAI_API_KEY` (and later `ANTHROPIC_API_KEY`). Optional: `OPENAI_MODEL`, `XAI_MODEL`, `ANTHROPIC_MODEL`.
+3. Under **Settings → Environment Variables**, add `APP_PASSWORD`, `OPENAI_API_KEY` and `XAI_API_KEY` (and later `ANTHROPIC_API_KEY`), or `USE_CURSOR_PLAN=on` and `CURSOR_API_KEY` for your Cursor plan. Optional: `OPENAI_MODEL`, `XAI_MODEL`, `ANTHROPIC_MODEL`, `CURSOR_MODEL`. The Cursor plan has not been tested on Vercel yet.
 4. **Deploy**, open the `*.vercel.app` URL and sign in. You can add your own domain under **Settings → Domains**.
 
 CLI alternative (no GitHub needed): run `npx vercel`, then `npx vercel env add APP_PASSWORD` (repeat for each key), then `npx vercel --prod`.
@@ -85,6 +85,20 @@ CLI alternative (no GitHub needed): run `npx vercel`, then `npx vercel env add A
 - OpenAI uses the Responses API with `store: false`, so OpenAI does not retain the response. xAI uses its OpenAI-compatible Chat Completions API. Anthropic uses the Messages API; on Claude models that support it (Opus 5 and 5.5, Sonnet 5.5, Fable 5.1 and 5.2), requests opt into Anthropic's server-side refusal fallback, so a request declined by a safety classifier is retried on a fallback model.
 - Set a monthly spending limit in each provider's dashboard. Each tailoring run is one request.
 
+### Using your Cursor plan
+
+If you already pay for Cursor (now Grok Build), the app can run on that plan instead of separate API keys. `USE_CURSOR_PLAN` is the switch, so you can keep both setups in `.env`:
+
+- `USE_CURSOR_PLAN=on`: every AI call goes through Cursor's official SDK, billed to the plan that owns `CURSOR_API_KEY`. The OpenAI, xAI and Anthropic keys are ignored, so nothing bills them.
+- `USE_CURSOR_PLAN=off` (default): the app uses those keys, and `CURSOR_API_KEY` is ignored.
+
+Create the key in your Cursor dashboard under API keys, put it in `CURSOR_API_KEY`, run `npm install` once, then `npm run check` and `npm start`.
+
+- **Models** are listed live from your plan. Cursor's own models (Composer, Grok) use the plan's included usage; outside models (GPT, Claude, Gemini and others) use a separate allowance at their API prices, and once that runs out they stop until it resets. The app runs each model at standard speed: Cursor's "Fast" variants use the allowance 2–6x faster and weren't faster here. The Recommended default is `composer-2.5`; `CURSOR_MODEL` replaces it.
+- **Locked down.** Each request runs a throwaway local SDK agent with no tools, no access to the files on your computer, and no rules or skills from `~/.cursor`. The SDK's working files hold the resume text, so they go to the system temp folder and are deleted when the request ends. Your resume is sent to Cursor, which passes it on to the model's provider.
+- **Speed.** A tailoring takes about 35–40 s on Composer 2.5, versus about 10–30 s with your own keys, because each request goes through Cursor's agent runtime. Grok 4.5 took about 2.5x as long.
+- **JSON without a schema.** The SDK has no strict JSON-schema output, so the app asks for JSON in the prompt and parses the reply. The app's instructions go at the top of the message, because Cursor turns on custom system prompts only per account, on request.
+
 ## Project layout
 
 ```
@@ -93,7 +107,7 @@ public/            client (served as static files)
   js/app.js        shell + routing          js/views/*.js   the three steps + dialogs
   js/resume-model.js  merge, fact checks, keyword coverage (shared with the server)
   js/templates.js  resume templates          js/preview.js   measure / fit / trim / print
-server/            api.js (routes), auth.js, llm.js (providers), prompts.js, mock.js
+server/            api.js (routes), auth.js, llm.js (providers), cursor.js (Cursor plan), prompts.js, mock.js
 api/*.js           Vercel adapters → server/api.js
 server.mjs         local / self-hosted Node server (static + API)
 tools/             vendor.mjs, tests/

@@ -3,7 +3,7 @@
   "framework": null,
   "outputDirectory": "public",
   "functions": {
-    "api/*.js": { "maxDuration": 300 }
+    "api/*.js": { "maxDuration": 300, "includeFiles": "node_modules/@cursor/**" }
   },
   "headers": [
     {

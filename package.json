@@ -2,10 +2,10 @@
   "name": "resume-tailor",
   "version": "1.0.0",
   "private": true,
-  "description": "Personal, password-protected resume tailoring app: static client + small Node.js API (OpenAI / xAI Grok / Anthropic).",
+  "description": "Personal, password-protected resume tailoring app: static client + small Node.js API (OpenAI / xAI Grok / Anthropic, or your Cursor plan).",
   "type": "module",
   "engines": {
-    "node": ">=22.9"
+    "node": ">=22.13"
   },
   "scripts": {
     "start": "node --env-file-if-exists=.env server.mjs",
@@ -22,5 +22,8 @@
     "@fontsource/source-serif-4": "^5.3.1",
     "mammoth": "^1.13.0",
     "pdfjs-dist": "^6.5.438"
+  },
+  "dependencies": {
+    "@cursor/sdk": "1.5.3"
   }
 }

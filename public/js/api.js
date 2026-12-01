@@ -16,7 +16,9 @@ async function send(path, { method = 'GET', body, signal } = {}) {
     if (e.name === 'AbortError') throw e;
     throw new Error('Cannot reach the server. Check your connection and try again.');
   }
-  if (res.status === 401 && path !== 'login') {
+  // Only the app's own session check (code AUTH) signs you out; a 401 from an AI provider rejecting its
+  // API key is reported like any other error.
+  if (res.status === 401 && path !== 'login' && (await res.clone().json().catch(() => ({}))).code === 'AUTH') {
     window.dispatchEvent(new CustomEvent('rt:auth-lost'));
     throw new AuthError('Your session ended — please sign in again.');
   }

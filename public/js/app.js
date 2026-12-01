@@ -110,7 +110,7 @@ function startApp(session) {
   app.replaceChildren(topbar, main);
   window.removeEventListener('hashchange', renderStep);
   window.addEventListener('hashchange', renderStep);
-  if (!store.providers.length) toast('No AI provider keys are configured on the server yet.', { type: 'error', timeout: 9000 });
+  if (!store.providers.length) toast(session.notice || 'No AI provider keys are configured on the server yet.', { type: 'error', timeout: 9000 });
   renderStep();
   loadModelList(store).then((changed) => { if (changed) renderShell(); });
 }

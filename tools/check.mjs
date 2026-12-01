@@ -3,13 +3,13 @@
 //
 //   npm run check                        config + model list (free) + a tiny structured-output request (< $0.01)
 //   npm run check -- --full              also tailors the bundled FICTIONAL sample resume (a few cents)
-//   npm run check -- --provider=xai      only one provider (openai | xai | anthropic)
+//   npm run check -- --provider=xai      only one provider (openai | xai | anthropic | cursor)
 //
 // Only fictional sample data is sent — never your own resume.
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { PROVIDERS, availableProviders, generateJSON, listModels } from '../server/llm.js';
+import { PROVIDERS, availableProviders, cursorPlanOn, generateJSON, listModels, providerNotice } from '../server/llm.js';
 import { EXTRACT_SYSTEM, MASTER_SCHEMA, TAILOR_SCHEMA, TAILOR_SYSTEM, extractUserPrompt, tailorUserPrompt } from '../server/prompts.js';
 import { factCheck, keywordCoverage, mergeTailored, normalizeResume } from '../public/js/resume-model.js';
 
@@ -64,22 +64,37 @@ async function withTimer(label, fn) {
 console.log('\nResume Tailor — local check\n');
 console.log('Config');
 if (!fs.existsSync(path.join(root, '.env'))) warn('.env not found (copy .env.example to .env) — using only real environment variables');
+else {
+  const names = [...fs.readFileSync(path.join(root, '.env'), 'utf8').matchAll(/^\s*([A-Za-z_][A-Za-z0-9_]*)\s*=/gm)].map((m) => m[1]);
+  for (const name of new Set(names.filter((n, i) => names.indexOf(n) !== i))) warn(`${name} is in .env more than once — only the last one counts`);
+}
 const bom = Object.keys(env).find((k) => k.charCodeAt(0) === 0xfeff);
 if (bom) bad(`.env was saved with an invisible BOM character before "${bom.slice(1)}" — re-save it as "UTF-8" (not "UTF-8 with BOM")`);
 if (!env.APP_PASSWORD) bad('APP_PASSWORD is empty — set a password of 10+ characters');
 else if (env.APP_PASSWORD.length < 10) bad(`APP_PASSWORD is only ${env.APP_PASSWORD.length} characters — use at least 10`);
 else ok(`APP_PASSWORD is set (${env.APP_PASSWORD.length} characters)`);
 
+const cursorPlan = cursorPlanOn(env);
+info(cursorPlan
+  ? 'USE_CURSOR_PLAN is on: AI calls use your Cursor plan (CURSOR_API_KEY); the other provider keys are ignored'
+  : 'USE_CURSOR_PLAN is off: AI calls use your own provider keys');
 for (const [id, p] of Object.entries(PROVIDERS)) {
   if (id === 'mock') continue;
   const key = env[p.keyEnv];
-  if (!key || !key.trim()) { info(`${p.keyEnv} not set — ${p.label} disabled`); continue; }
+  const used = (id === 'cursor') === cursorPlan;
+  if (!key || !key.trim()) { if (used) info(`${p.keyEnv} not set — ${p.label} disabled`); continue; }
+  if (!used) { info(`${p.keyEnv} is set but not used while USE_CURSOR_PLAN is ${cursorPlan ? 'on' : 'off'}`); continue; }
   if (/^["']|["']$/.test(key) || key !== key.trim()) warn(`${p.keyEnv} has quotes or spaces around it — remove them`);
-  if (!KEY_SHAPES[id].re.test(key.trim().replace(/^["']/, ''))) warn(`${p.keyEnv} doesn't look right: ${p.label} keys start with "${KEY_SHAPES[id].hint}" — keys swapped?`);
+  const shape = KEY_SHAPES[id];
+  if (shape && !shape.re.test(key.trim().replace(/^["']/, ''))) warn(`${p.keyEnv} doesn't look right: ${p.label} keys start with "${shape.hint}" — keys swapped?`);
 }
 
 const providers = availableProviders(env).filter((p) => (only ? p.id === only : p.id !== 'mock'));
-if (!providers.length) bad(only ? `Provider "${only}" is not configured.` : 'No provider keys set — add OPENAI_API_KEY and/or XAI_API_KEY (ANTHROPIC_API_KEY optional) to .env');
+if (!providers.length) {
+  if (only) bad(`Provider "${only}" is not configured${(only === 'cursor') !== cursorPlan ? ` (USE_CURSOR_PLAN is ${cursorPlan ? 'on' : 'off'})` : ''}.`);
+  else if (cursorPlan || env.CURSOR_API_KEY?.trim()) bad(providerNotice(env));
+  else bad('No provider keys set — add OPENAI_API_KEY and/or XAI_API_KEY (ANTHROPIC_API_KEY optional) to .env, or use your Cursor plan (USE_CURSOR_PLAN=on plus CURSOR_API_KEY)');
+}
 
 for (const p of providers) {
   const conf = PROVIDERS[p.id];

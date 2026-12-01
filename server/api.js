@@ -3,11 +3,11 @@
 //
 //   POST /api/login     { password, remember }      → sets session cookie
 //   POST /api/logout
-//   GET  /api/session                                → { authenticated, providers }
+//   GET  /api/session                                → { authenticated, providers, notice }
 //   GET  /api/models?provider=openai                 → { models, default }
 //   POST /api/extract   { text, provider, model, effort }              → NDJSON stream → { resume }
 //   POST /api/tailor    { master, jd, options, provider, model, effort } → NDJSON stream → { resume, warnings, keywords, notes }
-import { ApiError, PROVIDERS, availableProviders, generateJSON, listModels } from './llm.js';
+import { ApiError, PROVIDERS, availableProviders, generateJSON, listModels, providerNotice } from './llm.js';
 import { EXTRACT_SYSTEM, LENGTHS, MASTER_SCHEMA, TAILOR_SCHEMA, TAILOR_SYSTEM, extractUserPrompt, tailorUserPrompt } from './prompts.js';
 import { mergeTailored, normalizeResume } from '../public/js/resume-model.js';
 import * as auth from './auth.js';
@@ -68,7 +68,11 @@ async function login(request, env) {
   const remember = body.remember === true;
   const token = await auth.createSession(env, remember ? 24 * 30 : 12);
   const cookie = auth.sessionCookie(token, { secure: isHttps(request), maxAgeSeconds: remember ? 30 * 86400 : 0 });
-  return json({ authenticated: true, providers: availableProviders(env) }, 200, { 'set-cookie': cookie });
+  return json(signedIn(env), 200, { 'set-cookie': cookie });
+}
+
+function signedIn(env) {
+  return { authenticated: true, providers: availableProviders(env), notice: providerNotice(env) };
 }
 
 async function logout(request) {
@@ -77,7 +81,7 @@ async function logout(request) {
 
 async function session(request, env) {
   const ok = await auth.verifySession(auth.readSessionCookie(request), env);
-  return json(ok ? { authenticated: true, providers: availableProviders(env) } : { authenticated: false });
+  return json(ok ? signedIn(env) : { authenticated: false });
 }
 
 async function models(request, env, url) {
