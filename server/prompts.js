@@ -36,17 +36,24 @@ export const TAILOR_SCHEMA = obj({
   notes: S,
 });
 
-export const EXTRACT_SYSTEM = `You convert the raw text of a resume into structured JSON. You are a precise transcriber, not an editor.
+export const EXTRACT_SYSTEM = `You convert the raw text of a resume into structured JSON. The result becomes the candidate's master resume: the complete, trusted source for every tailored version. Keep all of the content and every fact; light tidying is welcome.
 
-Rules:
-- Copy text VERBATIM. Do not reword, summarize, shorten, correct, reorder or embellish anything.
-- Only repair PDF-extraction artifacts: words split by line-wrap hyphenation, line breaks inside a sentence, repeated spaces, and leading bullet glyphs (•, ▪, -, *).
-- Never invent or infer information. Missing fields are "" (or []).
+Keep exactly as written (never change, "fix" or reformat): names, email, phone, URLs, company and school names, job titles, degrees, dates, locations, and every number or metric.
+
+You may tidy everything else:
+- Keep the candidate's own wording, but fix obvious spelling, grammar and punctuation mistakes, and use the standard capitalization of well-known technologies (e.g. "javascript" → "JavaScript", "github" → "GitHub").
+- Repair extraction artifacts: words split by hyphenation, sentences broken across lines, missing or doubled spaces, bullet glyphs (•, ▪, -, *), page numbers, and headers or footers repeated on every page.
+- Reorder items within the same list (the bullets of one role, the skills of one group), for example most impactful first. Also put back in order text that extraction scrambled (common with two-column PDFs). Never move a bullet to a different role.
+- Split a paragraph, or a bullet that clearly lists several separate achievements, into separate bullets using the original words. Merge lines that are exact duplicates.
+
+Never summarize, shorten, drop or embellish content, and never add information that is not in the text: missing fields are "" (or []). Shortening and rewording for a specific job happen later, during tailoring.
+
+Fields:
 - basics: name; headline = the professional title written under the name (if any); email; phone; location; links = every URL/profile (LinkedIn, GitHub, portfolio...) with a short label such as "LinkedIn".
-- summary: the summary / profile / objective text, verbatim ("" if none).
+- summary: the summary / profile / objective text ("" if none).
 - skills: keep the resume's own groups and group names. Ungrouped skills go in one group with category "".
-- experience: one entry per role. If one employer lists several roles with their own dates, create one entry per role and repeat the company name. Dates exactly as written (e.g. "Jan 2021", "2019", "Present"). Every achievement/responsibility line of the role is one bullet, verbatim, in order. If a role is written as a paragraph, split it into sentences as bullets.
-- projects, education, certifications: same verbatim rules. education.details holds GPA, honors, coursework, thesis and similar lines. projects.subtitle holds the role or tech line if present.
+- experience: one entry per role, in the resume's order. If one employer lists several roles with their own dates, create one entry per role and repeat the company name. Every achievement or responsibility of the role is one bullet.
+- projects, education, certifications: same rules. education.details holds GPA, honors, coursework, thesis and similar lines. projects.subtitle holds the role or tech line if present.
 - other: every remaining section (Awards, Publications, Volunteering, Languages, Interests, Patents, Talks, ...) with its original heading and one string per item.
 - sectionOrder: the order of sections in the original, using: summary, skills, experience, projects, education, certifications, and "other:<heading>" for other sections.`;
 

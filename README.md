@@ -14,7 +14,7 @@ A private, single-user resume tailoring app: upload your long master resume once
 ```
 Browser (public/)                                     Server (server/, Node.js)
 ────────────────────────────────────────────          ─────────────────────────────────────────
-1. Master resume: PDF/DOCX/TXT → text (pdf.js,  ──►   POST /api/extract   text → structured JSON (verbatim)
+1. Master resume: PDF/DOCX/TXT → text (pdf.js,  ──►   POST /api/extract   text → structured JSON (facts kept exactly)
    mammoth — in the browser) → review → save
 2. Job description + options                     ──►   POST /api/tailor    master + JD → AI → merge
                                                                            (locked fields copied from master)
@@ -70,7 +70,7 @@ CLI alternative (no GitHub needed): run `npx vercel`, then `npx vercel env add A
 
 ## Using it
 
-1. **Master resume.** Drop your full PDF or DOCX, or paste the text. Check the extracted text, then click **Structure with AI**. Verify the locked facts (roles, dates, contact details). Use **Edit JSON** to fix anything, and **Download** to keep a copy.
+1. **Master resume.** Drop your full PDF or DOCX, or paste the text. Check the extracted text, then click **Structure with AI**. The AI keeps your wording and every fact (names, companies, titles, dates, numbers); it only fixes typos and extraction glitches, may reorder bullets within a role or skills within a group, and never shortens or drops anything. Verify the locked facts (roles, dates, contact details). Use **Edit JSON** to fix anything, and **Download** to keep a copy.
 2. **Job description.** Paste the posting and choose the target length (1 page tight / 1 page full / 2 pages), whether to keep every job, whether to write a summary or tailor the headline, plus any extra instructions. Then click **Tailor my resume**.
 3. **Review & export.**
    - **Job match** shows which job keywords are covered. Amber chips are skills in your master that got cut: click one to see the original bullets and add them back. Red chips appear in the resume but not in your master: verify them.

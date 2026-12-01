@@ -136,7 +136,7 @@ function renderPending(root, ctx) {
   foot.replaceChildren(...footButtons());
 
   root.replaceChildren(h('div', { class: 'page page-narrow' },
-    pageHead('Check the extracted text', `From “${pending.fileName}”. Fix anything garbled (two-column PDFs sometimes mix lines), then let the AI structure it. Nothing is reworded in this step.`),
+    pageHead('Check the extracted text', `From “${pending.fileName}”. Fix anything garbled (two-column PDFs sometimes mix lines), then let the AI structure it. It keeps your wording and every fact (names, companies, titles, dates, numbers); it only fixes typos and extraction glitches, and may reorder bullets within a role.`),
     h('div', { class: 'card' },
       h('div', { class: 'card-body' }, ta, h('div', { class: 'row-between' }, count, h('span', { class: 'hint' }, 'Tip: you can also paste extra achievements here.'))),
       h('details', { class: 'card-sub' }, h('summary', null, 'AI model for this step'), picker),

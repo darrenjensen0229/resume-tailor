@@ -114,10 +114,11 @@ for (const p of providers) {
     const r = normalizeResume(raw);
     const e = r.experience[0];
     if (!verify) ok(`structured output works (${secs(t0)})`);
-    else if (r.basics.name === 'Alex Example' && e?.company === 'Acme Corp' && /jan 2020/i.test(e?.start || '') && e?.bullets.length === 2) {
+    else if (r.basics.name === 'Alex Example' && r.basics.email === 'alex@example.com' && e?.company === 'Acme Corp' && e?.title === 'Software Engineer' && /jan 2020/i.test(e?.start || '') && e?.bullets.length === 2) {
       ok(`structured output works (${secs(t0)})`);
-      const verbatim = e.bullets[0].replace(/\.$/, '') === 'Built an internal billing dashboard used by 40 analysts';
-      if (!verbatim) warn(`the model reworded text while extracting (“${e.bullets[0]}”) — fine to use, but check your master resume carefully`);
+      // Bullets may be reordered or lightly tidied now; numbers must survive untouched.
+      const all = e.bullets.join(' ');
+      if (!/\b40 analysts\b/.test(all) || !/\b30%/.test(all)) warn(`the model changed a number while extracting (“${e.bullets.join(' | ')}”) — check your master resume carefully`);
     } else {
       bad(`structured output came back wrong: ${JSON.stringify({ name: r.basics.name, first: e }).slice(0, 240)}`);
     }
